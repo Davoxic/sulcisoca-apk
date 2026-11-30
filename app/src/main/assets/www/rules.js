@@ -175,6 +175,16 @@ function showMenu(id) {
 }
 document.querySelectorAll("[data-back]").forEach((b) => (b.onclick = () => showMenu("menuHome")));
 $("#goOnline").onclick = () => { renderSetup(); showMenu("menuLocal"); };
+// partite online: si apre il gioco servito dal server SulcisOca (stessa rete). L'app Android aggiunge controller e pulsante per tornare offline.
+$("#netAddr").value = localStorage.getItem("sulcis_server") || "192.168.1.79:15080";
+$("#goNet").onclick = () => { $("#netBox").hidden = !$("#netBox").hidden; };
+$("#netGo").onclick = () => {
+  let a = $("#netAddr").value.trim().replace(/\/+$/, ""); if (!a) return;
+  if (!/^https?:\/\//.test(a)) a = "http://" + a;
+  localStorage.setItem("sulcis_server", a.replace(/^https?:\/\//, ""));
+  toast("🌐 Mi collego a " + a + "…"); location.href = a + "/";
+};
+if (location.hash === "#neterr") { history.replaceState(null, "", location.pathname); setTimeout(() => alert("Server non raggiungibile.\nControlla l'indirizzo e che il server SulcisOca sia acceso sulla stessa rete Wi-Fi."), 300); }
 $("#avatarOk").onclick = () => showMenu("menuLobbies");
 function renderAvatars() {
   $("#avatarGrid").innerHTML = [{ id: "random", emoji: "🎲", nome: "Casuale" }, ...PAWNS].map((w) => `<button data-av="${w.id}" class="${myAvatar === w.id ? "sel" : ""}"><b>${w.emoji}</b>${w.nome}</button>`).join("");

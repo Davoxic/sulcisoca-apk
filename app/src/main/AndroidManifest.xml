@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- nessun permesso INTERNET: il gioco gira tutto in locale -->
+    <!-- il gioco offline gira tutto in locale; Internet serve solo per collegarsi a un server SulcisOca (partite online) -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <application android:label="SulcisOca" android:icon="@mipmap/ic_launcher" android:allowBackup="true"
-        android:hardwareAccelerated="true" android:theme="@style/Game">
+        android:hardwareAccelerated="true" android:usesCleartextTraffic="true" android:theme="@style/Game">
         <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="fullUser"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density"
             android:launchMode="singleTask">

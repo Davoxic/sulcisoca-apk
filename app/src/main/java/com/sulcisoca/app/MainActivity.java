@@ -8,6 +8,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -16,12 +17,15 @@ import android.webkit.WebViewClient;
 
 import androidx.webkit.WebViewAssetLoader;
 
+import java.io.InputStream;
 import java.util.Locale;
 
 /** SulcisOca: il gioco web gira tutto in locale dentro una WebView (nessun server, nessuna connessione).
  *  I tasti del controller (Xbox via Bluetooth) vengono passati al gioco come window.Pad.key / Pad.axes. */
 public class MainActivity extends Activity {
-    private static final String START = "https://appassets.androidplatform.net/assets/www/index.html";
+    private static final String LOCAL = "https://appassets.androidplatform.net/";
+    private static final String START = LOCAL + "assets/www/index.html";
+    private String padJs = null;
     private WebView web;
 
     @Override
@@ -44,7 +48,16 @@ public class MainActivity extends Activity {
             }
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
-                return !req.getUrl().toString().startsWith("https://appassets.androidplatform.net/");
+                String s = req.getUrl().getScheme();
+                return !("http".equals(s) || "https".equals(s));   // offline (assets) o server SulcisOca: si resta nell'app
+            }
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (!url.startsWith(LOCAL)) injectOnline();   // partita online: controller + pulsante per tornare offline
+            }
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
+                if (req.isForMainFrame() && !req.getUrl().toString().startsWith(LOCAL)) view.loadUrl(START + "#neterr");
             }
         });
         web.setWebChromeClient(new WebChromeClient());   // serve per confirm()/alert()
@@ -67,6 +80,20 @@ public class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
     @Override protected void onPause() { super.onPause(); web.onPause(); }
     @Override protected void onResume() { super.onResume(); web.onResume(); hideBars(); }
+
+    private void injectOnline() {
+        if (padJs == null) {
+            try (InputStream in = getAssets().open("www/pad.js")) {
+                byte[] b = new byte[in.available()]; int n = 0, r;
+                while (n < b.length && (r = in.read(b, n, b.length - n)) > 0) n += r;
+                padJs = new String(b, 0, n, "UTF-8");
+            } catch (Exception e) { padJs = ""; }
+        }
+        web.evaluateJavascript("if(!window.Pad){" + padJs + "\n}", null);
+        web.evaluateJavascript("(function(){if(document.getElementById('__off'))return;var b=document.createElement('button');b.id='__off';b.textContent='\uD83D\uDCF4 Offline';"
+                + "b.style.cssText='position:fixed;left:6px;bottom:6px;z-index:99999;padding:6px 10px;border-radius:10px;border:0;background:rgba(30,30,30,.8);color:#fff;font:bold 13px sans-serif';"
+                + "b.onclick=function(){if(confirm('Tornare al gioco offline?'))location.href='" + START + "';};document.body.appendChild(b);})();", null);
+    }
 
     private void js(String code) { web.evaluateJavascript("window.Pad&&" + code, null); }
 
