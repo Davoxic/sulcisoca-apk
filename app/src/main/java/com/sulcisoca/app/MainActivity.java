@@ -130,6 +130,11 @@ public class MainActivity extends Activity {
                     return;
                 }
                 if (cmd.equals("scan")) { final int port = m.optInt("port", 8080); new Thread(() -> callback(id, scan(port))).start(); return; }
+                if (cmd.equals("version")) {
+                    String v = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+                    callback(id, new JSONObject().put("version", v).put("os", "Android"));
+                    return;
+                }
                 if (cmd.equals("ip")) { String ip = localIp(); callback(id, new JSONObject().put("ip", ip == null ? "" : ip)); return; }
                 callback(id, new JSONObject().put("error", "comando sconosciuto"));
             } catch (Exception ignored) {}
