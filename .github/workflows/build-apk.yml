@@ -37,4 +37,4 @@ jobs:
           files: SulcisOca.apk
           body: |
             Scarica **SulcisOca.apk** qui sotto e installalo sul telefono (consenti "installa app da origini sconosciute").
-            Il gioco funziona tutto offline, senza server. Controller Xbox via Bluetooth supportato.
+            Giocatore singolo offline, multigiocatore locale (stesso Wi-Fi, un telefono ospita) e online (server SulcisOca del PC). Controller Xbox via Bluetooth supportato.
