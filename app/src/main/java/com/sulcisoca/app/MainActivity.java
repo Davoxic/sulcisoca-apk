@@ -122,14 +122,14 @@ public class MainActivity extends Activity {
                 if (cmd.equals("lanStart")) {
                     JSONObject r = new JSONObject();
                     try {
-                        lan.start(m.optInt("port", 15090));
+                        lan.start(m.optInt("port", 8080));
                         String ip = localIp();
                         r.put("ip", ip == null ? "(nessuna rete Wi-Fi)" : ip);
                     } catch (Exception e) { r.put("error", "porta occupata o rete non disponibile (" + e.getMessage() + ")"); }
                     callback(id, r);
                     return;
                 }
-                if (cmd.equals("scan")) { final int port = m.optInt("port", 15090); new Thread(() -> callback(id, scan(port))).start(); return; }
+                if (cmd.equals("scan")) { final int port = m.optInt("port", 8080); new Thread(() -> callback(id, scan(port))).start(); return; }
                 if (cmd.equals("ip")) { String ip = localIp(); callback(id, new JSONObject().put("ip", ip == null ? "" : ip)); return; }
                 callback(id, new JSONObject().put("error", "comando sconosciuto"));
             } catch (Exception ignored) {}
