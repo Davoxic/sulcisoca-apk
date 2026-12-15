@@ -11,12 +11,16 @@ const gsleep = (ms) => { const g = gen; return new Promise((res) => setTimeout((
 async function api(path, body) {
   if (!Net.online && !Net.lan) return {};   // giocatore singolo: nessun server
   if (Net.lan === "host") return JSON.parse(JSON.stringify((await LanServer.handle("POST", path, null, JSON.parse(JSON.stringify({ cid: Net.cid, ...body })))).body));   // l'host parla col suo server direttamente
-  try { const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cid: Net.cid, ...body }) }); return await r.json(); }
+  try { const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cid: Net.cid, ...body }), signal: tmo(15000) }); return await r.json(); }
   catch (e) { return { error: "Server non raggiungibile" }; }
 }
 async function netGet(path, query) {   // GET verso il server (o, per l'host LAN, direttamente al server interno)
   if (Net.lan === "host") return JSON.parse(JSON.stringify((await LanServer.handle("GET", path, query || {})).body));
-  return await (await fetch(path + (query ? "?" + new URLSearchParams(query) : ""))).json();
+  return await (await fetch(path + (query ? "?" + new URLSearchParams(query) : ""), { signal: tmo(20000) })).json();
+}
+function tmo(ms) {   // rete del telefono addormentata: la richiesta non resta appesa per sempre, si riprova
+  if (window.AbortSignal && AbortSignal.timeout) return AbortSignal.timeout(ms);
+  if (!window.AbortController) return undefined; const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal;
 }
 const myName = () => $("#myName").value.trim() || "Giocatore";
 $("#myName").value = localStorage.getItem("sulcis_name") || "";
@@ -361,7 +365,7 @@ function onSkipVote(ev) {
 function handleEvent(ev) {
   lastEvtAt = Date.now();
   if (ev.type !== "skipvote" && ev.type !== "lobby" && ev.type !== "ready") { const sa = $("#skipAsk"); if (sa) sa.hidden = true; const bs = $("#btnSkip"); if (bs) bs.classList.remove("on"); }   // qualunque azione annulla il voto
-  if (ev.type === "lobby") { Net.lobby = ev.lobby; if (!inGame) renderRoom(); }
+  if (ev.type === "lobby") { Net.lobby = ev.lobby; if (!inGame) { renderRoom(); rejoinIfDropped(); } }
   else if (ev.type === "start") beginGame({ seed: ev.seed, mode: ev.mode, players: ev.players, opts: ev.opts });
   else if (ev.type === "act") deliver({ pi: ev.pi, k: ev.k, v: ev.v, t: ev.t, tn: ev.tn });
   else if (ev.type === "turn") {
@@ -375,6 +379,14 @@ function handleEvent(ev) {
   else if (ev.type === "ready") { if (barrier && barrier.seq === ev.seq) barrier.res(); }
   else if (ev.type === "wd") { /* vecchio salto turno: ora lo fa il server con un evento "turn" */ }
   else if (ev.type === "closed") leaveToMenu("La lobby è stata chiusa.");
+}
+let rejoinAt = 0;
+function rejoinIfDropped() {   // il server ci ha tolto dalla lobby (telefono in standby, rete persa): si rientra da soli
+  const L = Net.lobby; if (!L || L.state !== "open" || !Net.online || Q.fast) return;
+  if (L.players.some((p) => p.cid === Net.cid) || Date.now() - rejoinAt < 3000) return;
+  rejoinAt = Date.now();
+  api("/api/join", { id: L.id, pawn: myAvatar, name: $("#myName").value.trim().slice(0, 14) || localStorage.getItem("sulcis_name") || "Giocatore" })
+    .then((r) => { if (r && r.error) leaveToMenu("⚠️ " + r.error); });
 }
 function renderRoom() {
   const L = Net.lobby, mi = L.players.find((p) => p.cid === Net.cid), host = L.host === Net.cid;
@@ -1079,7 +1091,7 @@ async function tryRejoin() {
 
 Promise.all(["data/cards.json", "data/mappa.json", "data/percorso.json", "data/azioni.json"].map((u) => fetch(u).then((r) => r.json())))
   .then(async ([d, m, p, az]) => { DATA = d; cards = d.carte; MAP = m; PERC = p; AZ = az; metaInit(); saveColl(); renderSetup(); buildSquares(); initScene(); await tryRejoin();
-    if (Net.lan === "client") { document.querySelectorAll("#createH, #createRow").forEach((e) => (e.hidden = true)); myAvatar = localStorage.getItem("sulcis_avatar") || myAvatar; showJoin(); } })
+    if (Net.lan === "client") { document.querySelectorAll("#createH, #createRow").forEach((e) => (e.hidden = true)); myAvatar = localStorage.getItem("sulcis_avatar") || myAvatar; const back = localStorage.getItem("sulcis_lobby"); showJoin(); if (back && $("#joinName").value.trim()) joinHost(); } })
   .catch((e) => { document.body.insertAdjacentHTML("beforeend", "<p style='position:fixed;top:70px;left:20px;z-index:20;background:#400;padding:10px'>Errore: " + e + "</p>"); console.error(e); });
 
 /* Se un errore interrompe il flusso di gioco lo mostro a schermo (così si può segnalare) invece di bloccare tutto in silenzio */

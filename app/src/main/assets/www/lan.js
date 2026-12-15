@@ -80,7 +80,8 @@ const LanServer = (() => {
       try {
         if (lb.state === "playing" && lb.emptySince && !lb.players.some((p) => !p.cpu) && t - lb.emptySince > 600) { delete lobbies[lb.id]; push(lb, "closed"); continue; }
         if (lb.state === "playing" && lb.events.length && t - lb.events[lb.events.length - 1].t > WATCHDOG && lb.players.some((p) => p.cid && t - (seen[p.cid] || 0) < STALE)) serverSkip(lb);
-        for (const p of [...lb.players]) if (p.cid && t - (seen[p.cid] === undefined ? t : seen[p.cid]) > STALE) removeClient(lb, p.cid);
+        const lim = lb.state === "open" ? 90 : STALE;   // in lobby si aspetta di più: un telefono con lo schermo spento non deve perdere il posto
+        for (const p of [...lb.players]) if (p.cid && t - (seen[p.cid] === undefined ? t : seen[p.cid]) > lim) removeClient(lb, p.cid);
       } catch (e) { console.error("lan janitor", e); }
     }
   }
@@ -130,6 +131,11 @@ const LanServer = (() => {
     const i = find(lb, cid);
     if (op === "/api/join") {
       if (i < 0 && (d.rejoin || lb.state !== "open")) return R({ error: lb.state !== "open" ? "Partita già iniziata" : "Non sei più nella lobby" }, 409);
+      const nm = String(d.name || "Giocatore").slice(0, 14);
+      if (i < 0 && lb.state === "open") {   // stesso nome già in lobby (pagina ricaricata, telefono riconnesso): riprende il suo posto
+        const k = lb.players.findIndex((p) => !p.cpu && p.cid !== lb.host && p.name.trim().toLowerCase() === nm.trim().toLowerCase());
+        if (k >= 0) { const old = lb.players[k].cid; lb.players[k].cid = cid; delete seen[old]; pushLobby(lb); return R({ id: lb.id }); }
+      }
       if (i < 0) {
         if (lb.players.length >= MAXP) return R({ error: "Lobby piena" }, 409);
         for (const l of Object.values(lobbies)) if (l !== lb) removeClient(l, cid);
